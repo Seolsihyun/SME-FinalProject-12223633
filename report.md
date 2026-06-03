@@ -1,5 +1,8 @@
 # Safety-Gated Residual-Corrected Robust Multilateration
 
+- 이름: 설시현
+- 학번: 12223633
+
 ## 1. 모티베이션 & 인트로
 
 중간발표에서는 WiFi와 UWB 측정값의 mean, median, variance를 이용하여 실내 위치를 추정하였다. 당시 알고리즘은 RandomForest fingerprint로 1차 위치를 구하고, 같은 위치의 WiFi/UWB pair 중 더 일관적인 값을 선택한 뒤 robust multilateration으로 보정하는 구조였다. 이 방식은 주어진 중간발표 데이터에서는 효과가 있었지만, 최종 프로젝트 데이터는 18개 기지국의 RTT 추정값 d_hat과 기지국 좌표 BS_positions가 주어지는 구조이므로 WiFi/UWB pair selection을 그대로 사용할 수 없었다.
@@ -51,12 +54,15 @@ Safety-gated residual correction은 이러한 문제를 보완하기 위해 도�
 
 ## 5. Reference
 
-본 알고리즘은 특정 논문 하나를 그대로 구현한 것이 아니라, multilateration, weighted least squares, robust loss, residual learning의 아이디어를 본 데이터 구조에 맞게 결합한 것이다. 참고한 개념은 다음과 같다.
+본 알고리즘은 하나의 논문을 그대로 구현한 것이 아니라, 거리 기반 multilateration, weighted least squares, robust estimation, IRLS, consensus-based outlier handling의 아이디어를 본 데이터 구조에 맞게 결합한 것이다. 참고한 문헌과 본 알고리즘에서 활용한 부분은 다음과 같다.
 
-| Concept | Role in this project |
-|---|---|
-| Multilateration | Anchor 위치와 거리 측정값을 이용한 기본 위치 추정 모델 |
-| Weighted Least Squares | Anchor별 신뢰도 차이를 weight로 반영 |
-| Robust loss | 큰 residual을 갖는 anchor의 영향력 제한 |
-| Residual correction | Robust WLS 이후 남는 구조적 위치 오차 보정 |
-| Safety gate | Correction이 물리적 거리 구조를 크게 악화시키는 경우 적용 방지 |
+| Reference | Used idea | Difference in this project |
+|---|---|---|
+| P. J. Huber, “Robust Estimation of a Location Parameter,” The Annals of Mathematical Statistics, 1964. | 큰 오차가 전체 추정을 지배하지 않도록 robust estimation 개념을 참고하였다. | 본 프로젝트에서는 위치 파라미터 직접 추정보다 anchor residual에 robust loss를 적용하는 방식으로 사용하였다. |
+| P. W. Holland and R. E. Welsch, “Robust Regression Using Iteratively Reweighted Least-Squares,” Communications in Statistics, 1977. | residual 크기에 따라 weight를 조정하는 IRLS 관점을 참고하였다. | 본 프로젝트에서는 회귀계수 추정이 아니라 anchor별 거리 residual의 영향력을 줄이는 방식으로 변형하였다. |
+| M. A. Fischler and R. C. Bolles, “Random Sample Consensus: A Paradigm for Model Fitting with Applications to Image Analysis and Automated Cartography,” Communications of the ACM, 1981. | 일부 잘못된 측정값이 있어도 일관적인 subset 또는 후보를 선택하는 consensus 개념을 참고하였다. | 본 프로젝트에서는 완전한 RANSAC을 구현하기보다, 여러 초기 위치 후보와 robust objective를 비교하는 방식으로 단순화하였다. |
+| General multilateration and weighted least-squares localization methods | anchor 위치와 거리 측정값으로 사용자 위치를 추정하는 기본 수식 구조를 참고하였다. | 단순 거리식만 풀지 않고, anchor별 bias calibration, residual correction, safety gate를 추가하였다. |
+
+Huber의 robust estimation은 오염된 데이터에서 큰 오차의 영향력을 줄이는 대표적인 robust estimation 연구이며, 본 알고리즘에서 큰 residual의 영향력을 제한하는 근거로 사용하였다. Holland and Welsch의 IRLS 연구는 robust regression에서 반복적으로 weight를 갱신하는 계산 방법을 다루며, 본 알고리즘의 residual reweighting 개념과 연결된다. Fischler and Bolles의 RANSAC 연구는 outlier가 포함된 데이터에서 일관적인 모델을 찾는 대표적인 consensus 방법이며, 본 프로젝트에서는 그 아이디어를 초기 위치 후보 선택과 safety gate 개념으로 변형하였다.
+
+따라서 본 알고리즘의 차별점은 기존 robust estimation이나 RANSAC을 그대로 적용한 것이 아니라, RTT 기반 실내 측위 데이터의 anchor residual 구조에 맞춰 bias correction, robust WLS, residual correction, safety gate를 하나의 pipeline으로 결합했다는 점이다.
